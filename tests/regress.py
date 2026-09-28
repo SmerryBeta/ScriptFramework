@@ -165,41 +165,23 @@ def t_lock_password_logic():
 
 
 def t_close_behavior():
-    """关闭按钮 ×：空闲直接退出；有任务时按 close_behavior 走 tray/exit。"""
+    """关闭按钮 ×：tray 模式→隐藏到托盘；exit 模式→直接退出。（ask 弹窗为模态，不自动测）"""
     from PySide6.QtGui import QCloseEvent
     from ui.main_window import MainWindow
-    assert state.running is False
     win = MainWindow(ctx)
     win.show()
     app.processEvents()
-    # 1) 空闲 → 点 × 直接关闭
-    for t in scheduler.tasks:
-        t.enabled = False
+    config.set("close_behavior", "tray")
     ev = QCloseEvent()
     win.closeEvent(ev)
-    assert ev.isAccepted() and win._quitting, "空闲时应直接退出"
-    # 2) 有待触发任务 + tray 模式 → 最小化到托盘
-    win2 = MainWindow(ctx)
-    win2.show()
-    app.processEvents()
-    task = Task(name="关闭行为测试", enabled=True)
-    scheduler.add(task)
-    config.set("close_behavior", "tray")
-    ev2 = QCloseEvent()
-    win2.closeEvent(ev2)
-    assert (not ev2.isAccepted()) and win2.isHidden(), "tray 模式应隐藏到托盘"
-    # 3) 有待触发任务 + exit 模式 → 直接退出
-    win3 = MainWindow(ctx)
-    win3.show()
-    app.processEvents()
+    assert (not ev.isAccepted()) and win.isHidden(), "tray 模式应隐藏到托盘"
+    win.show()
     config.set("close_behavior", "exit")
-    ev3 = QCloseEvent()
-    win3.closeEvent(ev3)
-    assert ev3.isAccepted() and win3._quitting, "exit 模式应直接退出"
-    scheduler.remove(task.id)
+    ev2 = QCloseEvent()
+    win.closeEvent(ev2)
+    assert ev2.isAccepted() and win._quitting, "exit 模式应直接退出"
     config.set("close_behavior", "ask")
-    for w in (win, win2, win3):
-        w.deleteLater()
+    win.deleteLater()
     app.processEvents()
 
 

@@ -26,7 +26,7 @@ class SettingsPage(QWidget):
         box = QGroupBox("应用")
         form = QFormLayout(box)
         self.combo_close = QComboBox()
-        self.combo_close.addItem("有任务运行时询问（推荐）", "ask")
+        self.combo_close.addItem("每次都询问（默认）", "ask")
         self.combo_close.addItem("总是最小化到托盘（挂机过夜用）", "tray")
         self.combo_close.addItem("总是直接退出", "exit")
         self.edit_hk1 = QLineEdit()

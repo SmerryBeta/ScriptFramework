@@ -136,6 +136,11 @@ class MainWindow(QMainWindow):
 
         self._apply_project_to_pages()
         self._apply_dark_titlebar()
+        # 应用退出阶段 Qt 会对窗口补发 close 事件——此时绝不能再弹询问框
+        QApplication.instance().aboutToQuit.connect(self._on_app_quitting)
+
+    def _on_app_quitting(self):
+        self._quitting = True
 
     def _apply_dark_titlebar(self):
         """让 Windows 原生标题栏跟随深色主题（DWM 沉浸式深色，同 VS Code/ZCode）。
@@ -261,45 +266,50 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         self._save_geometry()
-        if getattr(self, "_quitting", False):
-            self._cleanup_and_quit()
-            e.accept()
-            return
-
-        # 空闲：直接退出（点 × 就是关闭）
-        if not self._has_active_work():
+        # 正在退出 / 窗口已隐藏（托盘中收到补发事件）：直接放行，不询问
+        if getattr(self, "_quitting", False) or not self.isVisible():
             self._quitting = True
             self._cleanup_and_quit()
             e.accept()
             return
 
         behavior = str(self.ctx.config.get("close_behavior", "ask"))
+        if behavior == "tray":
+            self._minimize_to_tray()
+            e.ignore()
+            return
         if behavior == "exit":
             self._quitting = True
             self._cleanup_and_quit()
             e.accept()
             return
-        if behavior == "tray":
-            self._minimize_to_tray()
-            e.ignore()
-            return
 
-        # ask：有任务在跑，问清楚再走
-        from PySide6.QtWidgets import QMessageBox
+        # ask：每次询问（勾选“下次不再询问”后按所选行为记住）
+        from PySide6.QtWidgets import QCheckBox, QMessageBox
         box = QMessageBox(self)
-        box.setWindowTitle("还有任务在运行")
+        box.setWindowTitle("关闭 SCRIPT_FRAMEWORK")
         box.setIcon(QMessageBox.Question)
-        box.setText("脚本或定时任务还在运行。")
-        box.setInformativeText("最小化到托盘可继续挂机（过夜任务不受影响）；退出会停止一切。")
+        if self._has_active_work():
+            box.setText("脚本或定时任务正在运行，要关闭程序还是最小化到托盘继续挂机？")
+        else:
+            box.setText("要关闭程序，还是最小化到托盘？")
+        box.setInformativeText("最小化到托盘：脚本与定时任务继续运行（挂机过夜推荐）。\n"
+                               "关闭程序：停止脚本与全部定时任务后退出。")
+        chk = QCheckBox("记住我的选择，下次不再询问（设置页可改回）")
+        box.setCheckBox(chk)
         btn_tray = box.addButton("最小化到托盘", QMessageBox.AcceptRole)
-        btn_exit = box.addButton("退出并停止", QMessageBox.DestructiveRole)
+        btn_exit = box.addButton("关闭程序", QMessageBox.DestructiveRole)
         box.addButton("取消", QMessageBox.RejectRole)
         box.exec()
         clicked = box.clickedButton()
         if clicked is btn_tray:
+            if chk.isChecked():
+                self.ctx.config.set("close_behavior", "tray")
             self._minimize_to_tray()
             e.ignore()
         elif clicked is btn_exit:
+            if chk.isChecked():
+                self.ctx.config.set("close_behavior", "exit")
             self._quitting = True
             self._cleanup_and_quit()
             e.accept()
