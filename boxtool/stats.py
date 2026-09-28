@@ -1,8 +1,6 @@
 """识别结果按日汇总、CSV 导出。"""
 import csv
-import os
 import re
-from datetime import datetime
 
 DATE_DIR = re.compile(r"(\d{4})[.\-_](\d{1,2})[.\-_](\d{1,2})")
 

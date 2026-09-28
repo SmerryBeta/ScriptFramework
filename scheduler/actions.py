@@ -14,7 +14,6 @@
   wait_sec      等待 N 秒
 """
 import ctypes
-import os
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -22,8 +21,6 @@ from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, List
 
 import pyautogui
-
-from core.state import Topic
 
 
 # ---------- 参数描述（供 UI 自动生成表单） ----------

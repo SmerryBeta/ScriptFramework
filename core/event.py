@@ -20,7 +20,7 @@ import time
 from dataclasses import dataclass, field
 
 from .input_ctl import InputCtl
-from .state import AppState, Topic
+from .state import AppState
 
 MAX_DEPTH = 6          # 子事件递归深度上限
 RETRY_INTERVAL = 0.15  # 等图期间的轮询间隔（旧版无间隔靠截图耗时）

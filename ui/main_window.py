@@ -1,5 +1,5 @@
 """主窗口：侧栏导航 + 项目切换 + 系统托盘。"""
-from PySide6.QtCore import Qt, QSize
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QComboBox, QLabel, QMainWindow,
                                QMenu, QPushButton, QStackedWidget,

@@ -6,7 +6,6 @@ env 里的内容属于项目私有，供定时动作、bat 模板等使用。
 """
 import copy
 import json
-import os
 from pathlib import Path
 
 PROJECT_DEFAULTS = {

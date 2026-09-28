@@ -4,7 +4,7 @@
 """
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Dict, List
 
 IMAGE_TOKEN = re.compile(r"([\w./\\\-]+\.(?:png|jpg|jpeg))", re.IGNORECASE)
