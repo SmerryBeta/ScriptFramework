@@ -312,12 +312,12 @@ class SchedulerPage(QWidget):
         self._param_widgets = {}
         for p in spec.params:
             widget = self._make_param_editor(p, step["params"].get(p.key, p.default))
-            self._param_form.addRow(p.label, widget)
+            self.param_form.addRow(p.label, widget)
             self._param_widgets[p.key] = widget
 
     def _clear_param_form(self):
-        while self._param_form.count():
-            item = self._param_form.takeAt(0)
+        while self.param_form.count():
+            item = self.param_form.takeAt(0)
             w = item.widget()
             if w:
                 w.deleteLater()

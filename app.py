@@ -35,15 +35,18 @@ def install_hotkeys(ctx):
         name = (event.name or "").lower()
         if event.event_type != "down":
             return
-        if name == hk_start:
-            if state.running:
+        try:
+            if name == hk_start:
+                if state.running:
+                    ctx.runner.stop(source="hotkey")
+                else:
+                    project = ctx.current_project()
+                    if project is not None:
+                        ctx.runner.start(project)
+            elif name == hk_stop:
                 ctx.runner.stop(source="hotkey")
-            else:
-                project = ctx.current_project()
-                if project is not None:
-                    ctx.runner.start(project)
-        elif name == hk_stop:
-            ctx.runner.stop(source="hotkey")
+        except Exception as e:  # 热键线程里的异常只能进日志
+            ctx.logger.error(f"热键处理出错（{name}）：{e}")
 
     keyboard.hook(on_key, suppress=False)
 

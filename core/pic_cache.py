@@ -2,6 +2,7 @@
 import os
 
 import cv2
+import numpy as np
 
 
 class PicCache:
@@ -18,9 +19,16 @@ class PicCache:
             if not entry.is_file():
                 continue
             if entry.name.lower().endswith((".png", ".jpg", ".jpeg")):
-                img = cv2.imdecode(_read_bytes(entry.path), cv2.IMREAD_COLOR)
+                try:
+                    # np.fromfile 走缓冲区解码，兼容中文/网络盘路径
+                    img = cv2.imdecode(np.fromfile(entry.path, dtype=np.uint8),
+                                       cv2.IMREAD_COLOR)
+                except (OSError, cv2.error):
+                    img = None
                 if img is not None:
                     self.images[entry.name] = img
+                else:
+                    print(f"警告: 无法读取文件 {entry.path}，可能不是有效的图片格式。")
         return len(self.images)
 
     def reload(self) -> int:
@@ -34,8 +42,3 @@ class PicCache:
 
     def __len__(self):
         return len(self.images)
-
-
-def _read_bytes(path: str) -> bytes:
-    with open(path, "rb") as f:
-        return f.read()

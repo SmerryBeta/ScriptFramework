@@ -35,7 +35,11 @@ class Runner:
             return False
 
         cache = PicCache()
-        n = cache.load(str(project.image_dir))
+        try:
+            n = cache.load(str(project.image_dir))
+        except Exception as e:
+            self.logger.error(f"素材图加载失败，启动中止：{e}")
+            return False
         self.logger.info(f"已载入素材图 {n} 张（{project.image_dir}）")
         if n == 0:
             self.logger.warn("素材目录为空，脚本将无事可做")

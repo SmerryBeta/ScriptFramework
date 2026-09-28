@@ -1,0 +1,126 @@
+"""回归测试：复现并验证两个用户报告的崩溃。
+
+1. PicCache.load —— cv2.imdecode(bytes) 崩溃（F8 启动即炸）
+2. SchedulerPage —— _param_form 属性名错误（新建任务/添加动作/选中任务全炸）
+
+python tests/regress.py
+"""
+import os
+import sys
+
+os.environ.setdefault("QT_HPA_PLATFORM", "offscreen")
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(ROOT)
+sys.path.insert(0, ROOT)
+
+from PySide6.QtWidgets import QApplication
+
+from core.appconfig import AppConfig
+from core.logger import Logger
+from core.pic_cache import PicCache
+from core.project import ProjectManager
+from core.runner import Runner
+from core.state import state
+from scheduler.scheduler import Scheduler, Task
+from ui.bus import UiBus
+from ui.context import AppCtx
+from ui.page_scheduler import SchedulerPage
+from ui.theme import QSS
+
+fails = []
+
+
+def check(name, fn):
+    try:
+        fn()
+        print(f"  PASS  {name}")
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        fails.append(name)
+        print(f"  FAIL  {name}: {e}")
+
+
+# ---- 1. PicCache：真实 34 张素材图加载 ----
+def t_piccache():
+    pm = ProjectManager("projects")
+    proj = pm.get("party_animals")
+    cache = PicCache()
+    n = cache.load(str(proj.image_dir))
+    assert n == 34, f"应加载 34 张，实际 {n}"
+    assert "start.png" in cache, "start.png 应在缓存中"
+    img = cache.get("start.png")
+    assert img is not None and img.ndim == 3, "图像应为 3 通道 ndarray"
+
+
+app = QApplication([])
+app.setStyle("Fusion")
+app.setStyleSheet(QSS)
+logger = Logger(state, "log")
+config = AppConfig("config.json")
+projects = ProjectManager("projects")
+runner = Runner(state, logger)
+scheduler = Scheduler(state, runner, projects, logger, config, "tasks.json")
+bus = UiBus(state)
+ctx = AppCtx(state, logger, config, projects, runner, scheduler, bus)
+page = SchedulerPage(ctx)
+
+
+# ---- 2. 定时任务页交互链 ----
+def t_new_task():
+    page._new_task()
+    assert page.editing is not None, "应创建编辑中的任务"
+
+
+def t_add_action():
+    page._add_action()                     # 添加默认 shell 动作
+    assert len(page.editing.actions) == 1, "应有一个动作"
+    assert page.action_list.count() == 1
+    assert page.action_list.currentRow() == 0, "新动作应被选中"
+    assert page.param_form.count() >= 6, "shell 参数表单应已生成"
+
+
+def t_edit_params():
+    # 修改 command 参数并收集
+    for key, w in page._param_widgets.items():
+        if key == "command":
+            w._editor.setText("echo hello")
+    step = page._current_step()
+    page._collect_params(step)
+    assert step["params"]["command"] == "echo hello", "参数应被收集"
+
+
+def t_save_task():
+    page.edit_name.setText("回归测试任务")
+    page._save_task()
+    t = [t for t in scheduler.tasks if t.name == "回归测试任务"]
+    assert t, "任务应已保存"
+    # 清理
+    scheduler.remove(t[0].id)
+
+
+def t_select_existing():
+    task = Task(name="选择测试", trigger_type="daily", trigger_time="03:30")
+    task.actions.append({"action": "wait_sec", "params": {"seconds": 5}})
+    scheduler.add(task)
+    page.refresh_list()
+    for i in range(page.task_list.count()):
+        if page.task_list.item(i).data(0x0100) == task.id:
+            page.task_list.setCurrentRow(i)
+            break
+    assert page.editing is not None and page.editing.id == task.id, "应加载所选任务"
+    assert page.action_list.count() == 1, "动作列表应显示 1 项"
+    scheduler.remove(task.id)
+
+
+print("== 回归测试 ==")
+check("PicCache 加载 34 张真实素材（修复 imdecode bytes 崩溃）", t_piccache)
+check("定时任务页：新建任务", t_new_task)
+check("定时任务页：添加动作 + 参数表单生成", t_add_action)
+check("定时任务页：参数编辑与收集", t_edit_params)
+check("定时任务页：保存任务", t_save_task)
+check("定时任务页：选中已有任务加载", t_select_existing)
+scheduler.shutdown()
+print("== 结果:", "全部通过 ✔" if not fails else f"失败 {len(fails)} 项", "==")
+sys.exit(0 if not fails else 1)
