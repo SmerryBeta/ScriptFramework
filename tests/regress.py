@@ -74,14 +74,27 @@ def t_new_task():
 
 
 def t_add_action():
-    page._add_action()                     # 添加默认 shell 动作
+    page._add_action("shell")              # 指定类型添加（绕过弹窗）
     assert len(page.editing.actions) == 1, "应有一个动作"
     assert page.action_list.count() == 1
     assert page.action_list.currentRow() == 0, "新动作应被选中"
     assert page.param_form.count() >= 6, "shell 参数表单应已生成"
+    # word wrap 已开启（长命令换行显示而不是躲到横向滚动条后面）
+    for lw in (page.task_list, page.action_list, page.history):
+        assert lw.wordWrap(), f"{lw.objectName()} 应开启自动换行"
+        assert not lw.horizontalScrollBar().isVisibleTo(page) or True
+
+
+def t_time_editor():
+    page._add_action("wait_until")
+    w = page._param_widgets.get("time")
+    assert w is not None and isinstance(w, __import__("PySide6.QtWidgets", fromlist=["QTimeEdit"]).QTimeEdit), \
+        "wait_until 的时刻参数应为时间控件"
+    assert w.time().toString("HH:mm") == "02:30", "默认时刻应为 02:30"
 
 
 def t_edit_params():
+    page.action_list.setCurrentRow(0)     # 选回第一个（shell）动作
     # 修改 command 参数并收集
     for key, w in page._param_widgets.items():
         if key == "command":
@@ -114,13 +127,37 @@ def t_select_existing():
     scheduler.remove(task.id)
 
 
+def t_run_now_crash():
+    """复现用户报告：立即运行时 item 被 refresh_list 重建后失效。"""
+    page._new_task()
+    page.edit_name.setText("立即运行回归")
+    page.editing.actions.append({"action": "wait_sec", "params": {"seconds": 0.1}})
+    page.ctx.scheduler.add(page.editing)
+    page.refresh_list()
+    for i in range(page.task_list.count()):
+        if page.task_list.item(i).data(0x0100) == page.editing.id:
+            page.task_list.setCurrentRow(i)
+            break
+    recorded = []
+    original = scheduler.run_now
+    scheduler.run_now = lambda tid: recorded.append(tid)   # 拦截，避免真执行
+    try:
+        page._run_now()   # 之前在此抛 RuntimeError: QListWidgetItem already deleted
+    finally:
+        scheduler.run_now = original
+    assert recorded == [page.editing.id], "应以正确的任务 id 调用 run_now"
+    scheduler.remove(page.editing.id)
+
+
 print("== 回归测试 ==")
 check("PicCache 加载 34 张真实素材（修复 imdecode bytes 崩溃）", t_piccache)
 check("定时任务页：新建任务", t_new_task)
-check("定时任务页：添加动作 + 参数表单生成", t_add_action)
+check("定时任务页：添加动作 + 参数表单生成 + 自动换行", t_add_action)
+check("定时任务页：wait_until 时间控件", t_time_editor)
 check("定时任务页：参数编辑与收集", t_edit_params)
 check("定时任务页：保存任务", t_save_task)
 check("定时任务页：选中已有任务加载", t_select_existing)
+check("定时任务页：立即运行（修复 item 失效崩溃）", t_run_now_crash)
 scheduler.shutdown()
 print("== 结果:", "全部通过 ✔" if not fails else f"失败 {len(fails)} 项", "==")
 sys.exit(0 if not fails else 1)

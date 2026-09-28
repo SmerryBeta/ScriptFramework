@@ -181,10 +181,18 @@ class RunPage(QWidget):
         if self.ctx.state.running:
             self.lbl_state.setText("运行中")
             self.lbl_state.setStyleSheet("color:#3fb950;")
-        self.lbl_event.setText(payload.get("event") or "—")
-        self.lbl_line.setText(payload.get("line") or "—")
+        self._elide_label(self.lbl_event, payload.get("event") or "—")
+        self._elide_label(self.lbl_line, payload.get("line") or "—")
         self.lbl_click.setText(str(payload.get("click_count", 0)))
         self.lbl_rounds.setText(str(payload.get("rounds", 0)))
+
+    @staticmethod
+    def _elide_label(lbl: QLabel, text: str):
+        """长文字中间省略，悬停可看全文（避免溢出被截掉看不见）。"""
+        fm = lbl.fontMetrics()
+        width = max(60, lbl.width() - 6)
+        lbl.setText(fm.elidedText(text, Qt.ElideMiddle, width))
+        lbl.setToolTip(text)
 
     def _tick_elapsed(self):
         sec = int(self.ctx.state.elapsed()) if self.ctx.state.running else 0

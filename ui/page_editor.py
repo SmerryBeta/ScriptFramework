@@ -125,6 +125,8 @@ class EditorPage(QWidget):
         iv.addLayout(ihead)
         self.issue_list = QListWidget()
         self.issue_list.setMaximumHeight(150)
+        self.issue_list.setWordWrap(True)
+        self.issue_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.issue_list.itemDoubleClicked.connect(self._goto_issue)
         iv.addWidget(self.issue_list)
         right.addWidget(issue_box)

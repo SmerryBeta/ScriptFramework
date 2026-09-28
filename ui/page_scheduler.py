@@ -1,12 +1,13 @@
 """定时任务页：任务列表 + 触发器/动作编排 + 执行历史。"""
 from datetime import datetime
 
-from PySide6.QtCore import QDate, QTime, Qt, QTimer
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDoubleSpinBox,
-                               QFormLayout, QGroupBox, QHBoxLayout, QLabel,
-                               QLineEdit, QListWidget, QListWidgetItem, QMenu,
-                               QPushButton, QSpinBox, QSplitter, QTimeEdit,
-                               QVBoxLayout, QWidget)
+from PySide6.QtCore import QDate, QSize, QTime, Qt, QTimer
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog,
+                               QDialogButtonBox, QDoubleSpinBox, QFormLayout,
+                               QGroupBox, QHBoxLayout, QLabel, QLineEdit,
+                               QListWidget, QListWidgetItem, QMenu, QPushButton,
+                               QSpinBox, QSplitter, QTimeEdit, QVBoxLayout,
+                               QWidget)
 
 from scheduler.actions import REGISTRY, ParamSpec
 from scheduler.scheduler import TEMPLATES, TRIGGER_LABELS, DAILY, ONCE, INTERVAL, Task
@@ -41,6 +42,8 @@ class SchedulerPage(QWidget):
         self.task_list = QListWidget()
         self.task_list.itemSelectionChanged.connect(self._load_selected)
         self.task_list.itemChanged.connect(self._on_toggle)
+        self.task_list.setWordWrap(True)
+        self.task_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         lv.addWidget(self.task_list, 1)
         row = QHBoxLayout()
         btn_new = QPushButton("新建")
@@ -61,6 +64,8 @@ class SchedulerPage(QWidget):
         lv.addWidget(QLabel("执行历史"))
         self.history = QListWidget()
         self.history.setMaximumHeight(140)
+        self.history.setWordWrap(True)
+        self.history.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         lv.addWidget(self.history)
         split.addWidget(left)
 
@@ -104,17 +109,18 @@ class SchedulerPage(QWidget):
         av = QVBoxLayout(actions_box)
         self.action_list = QListWidget()
         self.action_list.currentRowChanged.connect(self._load_action_params)
-        self.action_list.setMaximumHeight(150)
+        self.action_list.setMinimumHeight(110)
+        self.action_list.setWordWrap(True)
+        self.action_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         av.addWidget(self.action_list)
         arow = QHBoxLayout()
-        self.combo_add = QComboBox()
-        for spec in REGISTRY.values():
-            self.combo_add.addItem(spec.label, spec.id)
-        btn_add = QPushButton("添加动作")
-        btn_add.clicked.connect(self._add_action)
-        btn_up = QPushButton("上移")
+        btn_add = QPushButton("＋ 添加动作…")
+        btn_add.clicked.connect(lambda: self._add_action())
+        btn_up = QPushButton("↑ 上移")
+        btn_up.setToolTip("把选中的动作往前挪，越靠上越先执行")
         btn_up.clicked.connect(lambda: self._move_action(-1))
-        btn_down = QPushButton("下移")
+        btn_down = QPushButton("↓ 下移")
+        btn_down.setToolTip("把选中的动作往后挪")
         btn_down.clicked.connect(lambda: self._move_action(1))
         btn_rm = QPushButton("移除")
         btn_rm.clicked.connect(self._remove_action)
@@ -122,6 +128,9 @@ class SchedulerPage(QWidget):
             arow.addWidget(b)
         arow.addStretch()
         av.addLayout(arow)
+        tip = QLabel("点「添加动作」选类型 → 选中列表里的动作 → 在下方编辑参数")
+        tip.setObjectName("muted")
+        av.addWidget(tip)
 
         self.param_form = QFormLayout()
         self.param_form.addRow("", QLabel("选择动作后可编辑参数"))
@@ -268,12 +277,40 @@ class SchedulerPage(QWidget):
             return self.editing.actions[self.action_list.currentRow()]
         return None
 
-    def _add_action(self):
+    def _pick_action(self) -> str:
+        """动作选择弹窗：每个动作带说明。返回 action id，取消返回空。"""
+        dlg = QDialog(self)
+        dlg.setWindowTitle("添加动作")
+        dlg.resize(430, 380)
+        v = QVBoxLayout(dlg)
+        lw = QListWidget()
+        lw.setWordWrap(True)
+        lw.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        for spec in REGISTRY.values():
+            item = QListWidgetItem(f"{spec.label}\n{spec.desc}")
+            item.setData(Qt.UserRole, spec.id)
+            item.setSizeHint(QSize(lw.width() - 20, 52))
+            lw.addItem(item)
+        lw.setCurrentRow(0)
+        lw.itemDoubleClicked.connect(lambda _: dlg.accept())
+        v.addWidget(lw)
+        btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        btns.accepted.connect(dlg.accept)
+        btns.rejected.connect(dlg.reject)
+        v.addWidget(btns)
+        if dlg.exec() != QDialog.Accepted or lw.currentItem() is None:
+            return ""
+        return lw.currentItem().data(Qt.UserRole)
+
+    def _add_action(self, action_id: str = None):
         if self.editing is None:
             self._new_task()
-        if self.editing is None:
-            return
-        action_id = self.combo_add.currentData()
+            if self.editing is None:
+                return
+        if not action_id:
+            action_id = self._pick_action()
+            if not action_id:
+                return
         spec = REGISTRY[action_id]
         params = {p.key: p.default for p in spec.params}
         # project 类型默认当前项目
@@ -354,6 +391,15 @@ class SchedulerPage(QWidget):
             ix = w.findData(value or "")
             w.setCurrentIndex(ix if ix >= 0 else 0)
             return w
+        if spec.type == "time":
+            w = QTimeEdit()
+            w.setDisplayFormat("HH:mm")
+            try:
+                hh, mm = str(value or "00:00").split(":")[:2]
+                w.setTime(QTime(int(hh) % 24, int(mm) % 60))
+            except (ValueError, IndexError):
+                w.setTime(QTime(0, 0))
+            return w
         # str / path / password
         wrap = QWidget()
         lay = QHBoxLayout(wrap)
@@ -388,6 +434,8 @@ class SchedulerPage(QWidget):
                 step["params"][p.key] = w.isChecked()
             elif isinstance(w, QComboBox):
                 step["params"][p.key] = w.currentData()
+            elif isinstance(w, QTimeEdit):
+                step["params"][p.key] = w.time().toString("HH:mm")
             elif isinstance(w, (QSpinBox, QDoubleSpinBox)):
                 step["params"][p.key] = w.value()
             else:
@@ -442,10 +490,10 @@ class SchedulerPage(QWidget):
         item = self.task_list.currentItem()
         if item is None:
             return
-        # 编辑中的正是所选任务时先保存再运行
-        if self.editing is not None and self.editing.id == item.data(Qt.UserRole):
+        task_id = item.data(Qt.UserRole)   # 先取 id：_save_task 会重建列表使 item 失效
+        if self.editing is not None and self.editing.id == task_id:
             self._save_task()
-        self.ctx.scheduler.run_now(item.data(Qt.UserRole))
+        self.ctx.scheduler.run_now(task_id)
 
     def _cancel(self):
         item = self.task_list.currentItem()

@@ -40,14 +40,15 @@ class ActionSpec:
     label: str
     params: List[ParamSpec]
     func: Callable
+    desc: str = ""
 
 
 REGISTRY: Dict[str, ActionSpec] = {}
 
 
-def register(action_id: str, label: str, params: List[ParamSpec] = None):
+def register(action_id: str, label: str, params: List[ParamSpec] = None, desc: str = ""):
     def deco(func):
-        REGISTRY[action_id] = ActionSpec(action_id, label, params or [], func)
+        REGISTRY[action_id] = ActionSpec(action_id, label, params or [], func, desc)
         return func
     return deco
 
@@ -78,7 +79,7 @@ class AbortTask(Exception):
     ParamSpec("hidden", "隐藏窗口运行", "bool", True),
     ParamSpec("timeout_sec", "超时秒数（0=不限）", "int", 600),
     ParamSpec("on_fail", "失败时", "choice", "continue", choices=[("continue", "继续后续动作"), ("abort", "中止任务")]),
-])
+], desc="执行任意命令行或 bat/cmd 脚本，输出会写进日志；可隐藏黑框、设超时")
 def action_shell(ctx: ActionContext, p: Dict[str, Any]):
     cmd = str(p.get("command", "")).strip()
     if not cmd:
@@ -119,7 +120,7 @@ def action_shell(ctx: ActionContext, p: Dict[str, Any]):
 
 @register("start_script", "启动自动化脚本", [
     ParamSpec("project", "项目", "project", hint="留空 = 当前项目"),
-])
+], desc="启动指定项目的图像识别自动化（等同按 F8）")
 def action_start_script(ctx: ActionContext, p: Dict[str, Any]):
     pid = p.get("project") or ctx.state.current_project_id
     if not pid:
@@ -132,14 +133,14 @@ def action_start_script(ctx: ActionContext, p: Dict[str, Any]):
     ctx.runner.start(project)
 
 
-@register("stop_script", "停止自动化脚本", [])
+@register("stop_script", "停止自动化脚本", [], desc="停止正在运行的自动化（等同按 F12）")
 def action_stop_script(ctx: ActionContext, p: Dict[str, Any]):
     ctx.runner.stop(source="scheduler")
 
 
 @register("focus_window", "窗口置顶", [
     ParamSpec("title", "窗口标题（模糊匹配）", "str", "", hint="留空 = 用当前项目 env.window_title"),
-])
+], desc="按标题模糊找到窗口并置顶到前台（如把游戏窗口提到最前）")
 def action_focus_window(ctx: ActionContext, p: Dict[str, Any]):
     import win32con
     import win32gui
@@ -174,7 +175,7 @@ def _find_window(title_part: str):
     return found[0] if found else None
 
 
-@register("lock_desktop", "锁定电脑", [])
+@register("lock_desktop", "锁定电脑", [], desc="调用 Windows 锁屏（挂机收工时用）")
 def action_lock_desktop(ctx: ActionContext, p: Dict[str, Any]):
     ctx.logger.info("[lock] LockWorkStation")
     ctypes.windll.user32.LockWorkStation()
@@ -182,7 +183,7 @@ def action_lock_desktop(ctx: ActionContext, p: Dict[str, Any]):
 
 @register("unlock_desktop", "输入密码解锁（配合 AHK 假锁屏）", [
     ParamSpec("password", "锁屏密码", "password", "", hint="留空 = 用当前项目 env.lock_password"),
-])
+], desc="向假锁屏输入密码解锁电脑（需 AHK 假锁屏方案配合）")
 def action_unlock_desktop(ctx: ActionContext, p: Dict[str, Any]):
     import keyboard
     pwd = str(p.get("password", "")) or ctx.projects.get(ctx.state.current_project_id).env("lock_password")
@@ -200,8 +201,8 @@ def action_unlock_desktop(ctx: ActionContext, p: Dict[str, Any]):
 
 
 @register("wait_until", "等待到指定时刻", [
-    ParamSpec("time", "时刻 HH:MM", "str", "02:30"),
-])
+    ParamSpec("time", "时刻", "time", "02:30"),
+], desc="阻塞到当天的该时刻（已过则等明天），如 02:30 收工")
 def action_wait_until(ctx: ActionContext, p: Dict[str, Any]):
     target = str(p.get("time", "00:00")).strip()
     hh, mm = target.split(":")
@@ -220,7 +221,7 @@ def action_wait_until(ctx: ActionContext, p: Dict[str, Any]):
 
 @register("wait_sec", "等待 N 秒", [
     ParamSpec("seconds", "秒数", "float", 10),
-])
+], desc="暂停若干秒再继续下一个动作（如等游戏启动完）")
 def action_wait_sec(ctx: ActionContext, p: Dict[str, Any]):
     sec = float(p.get("seconds", 0))
     ctx.logger.info(f"[wait] {sec}s")

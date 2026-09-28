@@ -87,6 +87,8 @@ class AssetsPage(QWidget):
         dv.addWidget(self.lbl_info)
         dv.addWidget(QLabel("被引用位置（双击跳转编辑器）："))
         self.ref_list = QListWidget()
+        self.ref_list.setWordWrap(True)
+        self.ref_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.ref_list.itemDoubleClicked.connect(self._jump_ref)
         dv.addWidget(self.ref_list, 1)
         split.addWidget(detail)
