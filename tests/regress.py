@@ -164,6 +164,45 @@ def t_lock_password_logic():
         proj.save()
 
 
+def t_close_behavior():
+    """关闭按钮 ×：空闲直接退出；有任务时按 close_behavior 走 tray/exit。"""
+    from PySide6.QtGui import QCloseEvent
+    from ui.main_window import MainWindow
+    assert state.running is False
+    win = MainWindow(ctx)
+    win.show()
+    app.processEvents()
+    # 1) 空闲 → 点 × 直接关闭
+    for t in scheduler.tasks:
+        t.enabled = False
+    ev = QCloseEvent()
+    win.closeEvent(ev)
+    assert ev.isAccepted() and win._quitting, "空闲时应直接退出"
+    # 2) 有待触发任务 + tray 模式 → 最小化到托盘
+    win2 = MainWindow(ctx)
+    win2.show()
+    app.processEvents()
+    task = Task(name="关闭行为测试", enabled=True)
+    scheduler.add(task)
+    config.set("close_behavior", "tray")
+    ev2 = QCloseEvent()
+    win2.closeEvent(ev2)
+    assert (not ev2.isAccepted()) and win2.isHidden(), "tray 模式应隐藏到托盘"
+    # 3) 有待触发任务 + exit 模式 → 直接退出
+    win3 = MainWindow(ctx)
+    win3.show()
+    app.processEvents()
+    config.set("close_behavior", "exit")
+    ev3 = QCloseEvent()
+    win3.closeEvent(ev3)
+    assert ev3.isAccepted() and win3._quitting, "exit 模式应直接退出"
+    scheduler.remove(task.id)
+    config.set("close_behavior", "ask")
+    for w in (win, win2, win3):
+        w.deleteLater()
+    app.processEvents()
+
+
 print("== 回归测试 ==")
 check("PicCache 加载 34 张真实素材（修复 imdecode bytes 崩溃）", t_piccache)
 check("定时任务页：新建任务", t_new_task)
@@ -174,6 +213,7 @@ check("定时任务页：保存任务", t_save_task)
 check("定时任务页：选中已有任务加载", t_select_existing)
 check("定时任务页：立即运行（修复 item 失效崩溃）", t_run_now_crash)
 check("锁定/解锁密码读取（未设密码跳过锁屏）", t_lock_password_logic)
+check("关闭按钮行为（空闲退出/tray/exit）", t_close_behavior)
 scheduler.shutdown()
 print("== 结果:", "全部通过 ✔" if not fails else f"失败 {len(fails)} 项", "==")
 sys.exit(0 if not fails else 1)

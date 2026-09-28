@@ -25,7 +25,10 @@ class SettingsPage(QWidget):
         gv = QVBoxLayout(g)
         box = QGroupBox("应用")
         form = QFormLayout(box)
-        self.chk_tray = QCheckBox("关闭窗口时最小化到托盘（脚本继续运行）")
+        self.combo_close = QComboBox()
+        self.combo_close.addItem("有任务运行时询问（推荐）", "ask")
+        self.combo_close.addItem("总是最小化到托盘（挂机过夜用）", "tray")
+        self.combo_close.addItem("总是直接退出", "exit")
         self.edit_hk1 = QLineEdit()
         self.edit_hk1.setReadOnly(True)
         self.edit_hk2 = QLineEdit()
@@ -33,7 +36,7 @@ class SettingsPage(QWidget):
         self.edit_boxdir = QLineEdit()
         self.lbl_logdir = QLabel("—")
         self.lbl_logdir.setObjectName("muted")
-        form.addRow("托盘", self.chk_tray)
+        form.addRow("关闭按钮 ×", self.combo_close)
         form.addRow("启动/暂停热键", self.edit_hk1)
         form.addRow("停止热键", self.edit_hk2)
         form.addRow("箱子识别日志目录", self.edit_boxdir)
@@ -119,7 +122,10 @@ class SettingsPage(QWidget):
     # ---------- 数据 ----------
     def reload(self):
         cfg = self.ctx.config
-        self.chk_tray.setChecked(bool(cfg.get("close_to_tray", True)))
+        behavior = str(cfg.get("close_behavior", "ask"))
+        if behavior not in ("ask", "tray", "exit"):
+            behavior = "ask"
+        self.combo_close.setCurrentIndex(max(0, self.combo_close.findData(behavior)))
         self.edit_hk1.setText(str(cfg.get("hotkey_start_stop", "f8")).upper())
         self.edit_hk2.setText(str(cfg.get("hotkey_stop", "f12")).upper())
         self.edit_boxdir.setText(str(cfg.get("box_log_dir", "../log")))
@@ -150,7 +156,7 @@ class SettingsPage(QWidget):
 
     def _save_global(self):
         cfg = self.ctx.config
-        cfg.set("close_to_tray", self.chk_tray.isChecked())
+        cfg.set("close_behavior", self.combo_close.currentData())
         cfg.set("box_log_dir", self.edit_boxdir.text().strip())
         self.ctx.logger.info("全局设置已保存")
 

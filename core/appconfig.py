@@ -6,7 +6,7 @@ import threading
 
 APP_DEFAULTS = {
     "current_project": "",          # 启动时激活的项目 id
-    "close_to_tray": True,          # 关闭窗口 = 最小化到托盘
+    "close_behavior": "ask",        # ask=有任务时询问 / tray=总是最小化到托盘 / exit=总是直接退出
     "hotkey_start_stop": "f8",      # 全局热键：启动/暂停
     "hotkey_stop": "f12",           # 全局热键：停止（不退出应用）
     "box_log_dir": "../log",        # 箱子识别默认扫描的日志目录

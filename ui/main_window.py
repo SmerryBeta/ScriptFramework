@@ -215,6 +215,7 @@ class MainWindow(QMainWindow):
         self.activateWindow()
 
     def _real_quit(self):
+        self._save_geometry()
         self._quitting = True
         QApplication.quit()
 
@@ -234,21 +235,73 @@ class MainWindow(QMainWindow):
         self.ctx.config.set("window_geometry",
                             base64.b64encode(self.saveGeometry().data()).decode())
 
-    def closeEvent(self, e):
-        self._save_geometry()
-        if getattr(self, "_quitting", False) or not self.ctx.config.get("close_to_tray", True):
-            # 退出前收尾
-            try:
-                self.ctx.runner.stop(source="exit")
-                self.ctx.scheduler.shutdown()
-            except Exception:
-                pass
-            e.accept()
-            return
-        e.ignore()
+    def _has_active_work(self) -> bool:
+        """脚本在跑或定时任务待触发——此时退出会中断挂机计划。"""
+        if self.ctx.state.running:
+            return True
+        try:
+            return any(t.enabled for t in self.ctx.scheduler.tasks)
+        except Exception:
+            return False
+
+    def _cleanup_and_quit(self):
+        try:
+            self.ctx.runner.stop(source="exit")
+            self.ctx.scheduler.shutdown()
+        except Exception:
+            pass
+
+    def _minimize_to_tray(self):
         self.hide()
         if not self._tray_tipped:
             self._tray_tipped = True
             self.tray.showMessage("SCRIPT_FRAMEWORK",
-                                  "已最小化到托盘，脚本与定时任务继续运行。\n双击托盘图标恢复窗口。",
+                                  "已最小化到托盘，脚本与定时任务继续运行。\n双击托盘图标恢复窗口；托盘右键可退出。",
                                   QSystemTrayIcon.Information, 4000)
+
+    def closeEvent(self, e):
+        self._save_geometry()
+        if getattr(self, "_quitting", False):
+            self._cleanup_and_quit()
+            e.accept()
+            return
+
+        # 空闲：直接退出（点 × 就是关闭）
+        if not self._has_active_work():
+            self._quitting = True
+            self._cleanup_and_quit()
+            e.accept()
+            return
+
+        behavior = str(self.ctx.config.get("close_behavior", "ask"))
+        if behavior == "exit":
+            self._quitting = True
+            self._cleanup_and_quit()
+            e.accept()
+            return
+        if behavior == "tray":
+            self._minimize_to_tray()
+            e.ignore()
+            return
+
+        # ask：有任务在跑，问清楚再走
+        from PySide6.QtWidgets import QMessageBox
+        box = QMessageBox(self)
+        box.setWindowTitle("还有任务在运行")
+        box.setIcon(QMessageBox.Question)
+        box.setText("脚本或定时任务还在运行。")
+        box.setInformativeText("最小化到托盘可继续挂机（过夜任务不受影响）；退出会停止一切。")
+        btn_tray = box.addButton("最小化到托盘", QMessageBox.AcceptRole)
+        btn_exit = box.addButton("退出并停止", QMessageBox.DestructiveRole)
+        box.addButton("取消", QMessageBox.RejectRole)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is btn_tray:
+            self._minimize_to_tray()
+            e.ignore()
+        elif clicked is btn_exit:
+            self._quitting = True
+            self._cleanup_and_quit()
+            e.accept()
+        else:
+            e.ignore()
