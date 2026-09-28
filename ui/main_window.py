@@ -266,8 +266,9 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         self._save_geometry()
-        # 正在退出 / 窗口已隐藏（托盘中收到补发事件）：直接放行，不询问
-        if getattr(self, "_quitting", False) or not self.isVisible():
+        # 正在退出 / 系统发起（注销关机）/ 窗口已隐藏（托盘中收到补发事件）：
+        # 直接放行，不询问——否则模态框会把退出/注销卡死
+        if getattr(self, "_quitting", False) or e.spontaneous() or not self.isVisible():
             self._quitting = True
             self._cleanup_and_quit()
             e.accept()

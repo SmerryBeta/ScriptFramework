@@ -49,7 +49,12 @@ def cycle_pages():
         win._nav(key)
     print("[smoke] all pages navigated OK")
     scheduler.shutdown()
-    QTimer.singleShot(300, app.quit)
+    # Qt6 的 quit() 会先给窗口补发 close 事件；先置退出标志避免走“询问”弹窗
+    QTimer.singleShot(300, quit_gracefully)
+
+def quit_gracefully():
+    win._quitting = True
+    app.quit()
 
 QTimer.singleShot(1200, cycle_pages)
 rc = app.exec()
