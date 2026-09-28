@@ -1,10 +1,11 @@
-"""运行控制页：启动/暂停、状态面板、实时日志。"""
+"""运行控制页：启动/暂停、紧凑状态条（与日志台可拖拽分配高度）、实时日志。"""
+import base64
 from datetime import timedelta
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QTextCursor
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout,
-                               QGroupBox, QHBoxLayout, QLabel, QPushButton,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QGroupBox,
+                               QHBoxLayout, QLabel, QPushButton, QSplitter,
                                QTextEdit, QVBoxLayout, QWidget)
 
 from ui.theme import LOG_COLORS
@@ -30,7 +31,7 @@ class RunPage(QWidget):
     def _build_ui(self):
         root = QVBoxLayout(self)
         root.setContentsMargins(14, 12, 14, 12)
-        root.setSpacing(10)
+        root.setSpacing(8)
 
         # 控制条
         bar = QHBoxLayout()
@@ -66,26 +67,28 @@ class RunPage(QWidget):
         bar.addStretch()
         root.addLayout(bar)
 
-        # 状态面板
-        stat_box = QGroupBox("运行状态")
-        form = QFormLayout(stat_box)
-        form.setLabelAlignment(Qt.AlignRight)
-        self.lbl_state = QLabel("已停止")
-        self.lbl_state.setStyleSheet("font-weight:600;")
-        self.lbl_event = QLabel("—")
-        self.lbl_line = QLabel("—")
-        self.lbl_click = QLabel("0")
-        self.lbl_rounds = QLabel("0")
-        self.lbl_elapsed = QLabel("00:00")
-        form.addRow("状态", self.lbl_state)
-        form.addRow("当前事件", self.lbl_event)
-        form.addRow("当前行", self.lbl_line)
-        form.addRow("点击计数", self.lbl_click)
-        form.addRow("完成轮次", self.lbl_rounds)
-        form.addRow("运行时长", self.lbl_elapsed)
-        root.addWidget(stat_box)
+        # 状态条 + 日志（可拖拽分配高度）
+        self.splitter = QSplitter(Qt.Vertical)
+        self.splitter.setChildrenCollapsible(False)
+        root.addWidget(self.splitter, 1)
 
-        # 日志控制台
+        # ---- 紧凑状态条 ----
+        strip = QWidget()
+        strip.setObjectName("statusStrip")
+        strip.setMinimumHeight(54)
+        sl = QHBoxLayout(strip)
+        sl.setContentsMargins(12, 6, 12, 6)
+        sl.setSpacing(20)
+
+        self.lbl_state = self._cell(sl, "状态")
+        self.lbl_event = self._cell(sl, "当前事件")
+        self.lbl_line = self._cell(sl, "当前行", stretch=1)
+        self.lbl_click = self._cell(sl, "点击")
+        self.lbl_rounds = self._cell(sl, "轮次")
+        self.lbl_elapsed = self._cell(sl, "时长")
+        self.splitter.addWidget(strip)
+
+        # ---- 日志台 ----
         log_box = QGroupBox("日志")
         lv = QVBoxLayout(log_box)
         tools = QHBoxLayout()
@@ -104,8 +107,43 @@ class RunPage(QWidget):
         self.console.setObjectName("logConsole")
         self.console.setReadOnly(True)
         self.console.setLineWrapMode(QTextEdit.NoWrap)
+        self.console.setMinimumHeight(140)
         lv.addWidget(self.console)
-        root.addWidget(log_box, 1)
+        self.splitter.addWidget(log_box)
+
+        self.splitter.setStretchFactor(0, 0)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.setSizes([70, 520])
+
+        # 记住分割位置
+        saved = self.ctx.config.get("run_splitter")
+        if saved:
+            try:
+                self.splitter.restoreState(base64.b64decode(saved))
+            except Exception:
+                pass
+        self._split_save = QTimer(self)
+        self._split_save.setSingleShot(True)
+        self._split_save.setInterval(400)
+        self._split_save.timeout.connect(
+            lambda: self.ctx.config.set("run_splitter",
+                                        base64.b64encode(self.splitter.saveState().data()).decode()))
+        self.splitter.splitterMoved.connect(lambda *_: self._split_save.start())
+
+    def _cell(self, lay: QHBoxLayout, caption: str, stretch: int = 0) -> QLabel:
+        """状态条里的一个格子：上小标题、下数值。返回数值 QLabel。"""
+        box = QWidget()
+        v = QVBoxLayout(box)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(1)
+        cap = QLabel(caption)
+        cap.setObjectName("cellCaption")
+        val = QLabel("—")
+        val.setObjectName("cellValue")
+        v.addWidget(cap)
+        v.addWidget(val)
+        lay.addWidget(box, stretch)
+        return val
 
     # ---------- 槽 ----------
     def _toggle(self):
@@ -124,11 +162,12 @@ class RunPage(QWidget):
             self.btn_toggle.setText("⏸  暂停脚本 (F8)")
             self._set_toggle_style("bigDanger")
             self.lbl_state.setText("运行中")
-            self.lbl_state.setStyleSheet("color:#3fb950;font-weight:600;")
+            self.lbl_state.setStyleSheet("color:#3fb950;")
         else:
             self.btn_toggle.setText("▶  启动脚本 (F8)")
             self._set_toggle_style("bigSuccess")
-            self.btn_state_text_stopped()
+            self.lbl_state.setText("已停止")
+            self.lbl_state.setStyleSheet("color:#dfe1e5;")
             self.lbl_event.setText("—")
             self.lbl_line.setText("—")
         self._tick_elapsed()
@@ -138,22 +177,17 @@ class RunPage(QWidget):
         self.btn_toggle.style().unpolish(self.btn_toggle)
         self.btn_toggle.style().polish(self.btn_toggle)
 
-    def btn_state_text_stopped(self):
-        self.lbl_state.setText("已停止")
-        self.lbl_state.setStyleSheet("color:#dfe1e5;font-weight:600;")
-
     def _on_status(self, payload: dict):
         if self.ctx.state.running:
             self.lbl_state.setText("运行中")
+            self.lbl_state.setStyleSheet("color:#3fb950;")
         self.lbl_event.setText(payload.get("event") or "—")
         self.lbl_line.setText(payload.get("line") or "—")
         self.lbl_click.setText(str(payload.get("click_count", 0)))
         self.lbl_rounds.setText(str(payload.get("rounds", 0)))
 
     def _tick_elapsed(self):
-        sec = int(self.ctx.state.elapsed())
-        if not self.ctx.state.running:
-            sec = 0
+        sec = int(self.ctx.state.elapsed()) if self.ctx.state.running else 0
         txt = str(timedelta(seconds=sec)) if sec >= 3600 else \
             f"{sec // 60:02d}:{sec % 60:02d}"
         self.lbl_elapsed.setText(txt)

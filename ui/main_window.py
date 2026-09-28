@@ -1,10 +1,10 @@
 """主窗口：侧栏导航 + 项目切换 + 系统托盘。"""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import (QApplication, QComboBox, QLabel, QMainWindow,
-                               QMenu, QPushButton, QStackedWidget,
-                               QSystemTrayIcon, QVBoxLayout, QWidget,
-                               QButtonGroup)
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QComboBox,
+                               QHBoxLayout, QLabel, QMainWindow, QMenu,
+                               QPushButton, QStackedWidget, QSystemTrayIcon,
+                               QVBoxLayout, QWidget)
 
 from ui.page_assets import AssetsPage
 from ui.page_box import BoxPage
@@ -47,6 +47,8 @@ class MainWindow(QMainWindow):
         self.ctx = ctx
         self.setWindowTitle("SCRIPT_FRAMEWORK — 图像自动化框架")
         self.resize(1180, 760)
+        self.setMinimumSize(880, 520)
+        self._restore_geometry()
         self._tray_tipped = False
 
         central = QWidget()
@@ -56,7 +58,7 @@ class MainWindow(QMainWindow):
         lay.setSpacing(0)
         body = QWidget()
         lay.addWidget(body)
-        h = QVBoxLayout(body)
+        h = QHBoxLayout(body)   # 侧栏在左、页面在右（此前误用 QVBoxLayout 把侧栏排到了顶部）
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(0)
 
@@ -216,7 +218,24 @@ class MainWindow(QMainWindow):
         self._quitting = True
         QApplication.quit()
 
+    def _restore_geometry(self):
+        """记住窗口大小/位置——小屏调一次，以后每次照旧。"""
+        import base64
+        geo = self.ctx.config.get("window_geometry")
+        if geo:
+            try:
+                from PySide6.QtCore import QByteArray
+                self.restoreGeometry(QByteArray(base64.b64decode(geo)))
+            except Exception:
+                pass
+
+    def _save_geometry(self):
+        import base64
+        self.ctx.config.set("window_geometry",
+                            base64.b64encode(self.saveGeometry().data()).decode())
+
     def closeEvent(self, e):
+        self._save_geometry()
         if getattr(self, "_quitting", False) or not self.ctx.config.get("close_to_tray", True):
             # 退出前收尾
             try:

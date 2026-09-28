@@ -97,6 +97,11 @@ QToolTip { background: #2a2c31; color: #dfe1e5; border: 1px solid #4a4e55; paddi
 
 QTextEdit#logConsole { font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 12px; }
 QPlainTextEdit { font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 13px; }
+
+/* 运行页状态条 */
+QWidget#statusStrip { background: #232529; border: 1px solid #33363c; border-radius: 6px; }
+QLabel#cellCaption { color: #8b8f96; font-size: 11px; }
+QLabel#cellValue { font-weight: 600; }
 """
 
 # 日志等级 → 颜色
