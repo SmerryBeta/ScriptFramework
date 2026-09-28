@@ -175,20 +175,32 @@ def _find_window(title_part: str):
     return found[0] if found else None
 
 
-@register("lock_desktop", "锁定电脑", [], desc="调用 Windows 锁屏（挂机收工时用）")
+def _lock_password(ctx: ActionContext) -> str:
+    """取当前项目的锁屏密码（设置页 → 当前项目 → 锁屏密码）。"""
+    pid = ctx.state.current_project_id
+    proj = ctx.projects.get(pid) if pid else None
+    return (proj.env("lock_password") if proj else "").strip()
+
+
+@register("lock_desktop", "锁定电脑", [],
+          desc="调用 Windows 锁屏（挂机收工时用）；未设置密码时自动跳过")
 def action_lock_desktop(ctx: ActionContext, p: Dict[str, Any]):
+    if not _lock_password(ctx):
+        ctx.logger.info("[lock] 未设置锁屏密码，跳过锁屏（可在 设置页→当前项目→锁屏密码 配置）")
+        return
     ctx.logger.info("[lock] LockWorkStation")
     ctypes.windll.user32.LockWorkStation()
 
 
 @register("unlock_desktop", "输入密码解锁（配合 AHK 假锁屏）", [
     ParamSpec("password", "锁屏密码", "password", "", hint="留空 = 用当前项目 env.lock_password"),
-], desc="向假锁屏输入密码解锁电脑（需 AHK 假锁屏方案配合）")
+], desc="向假锁屏输入密码解锁电脑；未设置密码时自动跳过（视为电脑本就未锁）")
 def action_unlock_desktop(ctx: ActionContext, p: Dict[str, Any]):
     import keyboard
-    pwd = str(p.get("password", "")) or ctx.projects.get(ctx.state.current_project_id).env("lock_password")
+    pwd = str(p.get("password", "")).strip() or _lock_password(ctx)
     if not pwd:
-        raise ValueError("unlock_desktop 缺少密码（动作参数或项目 env.lock_password）")
+        ctx.logger.info("[unlock] 未设置锁屏密码，跳过解锁（视为电脑未被锁定）")
+        return
     ctx.logger.info("[unlock] 尝试解锁…")
     time.sleep(1)
     for _ in range(3):

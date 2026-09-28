@@ -149,6 +149,21 @@ def t_run_now_crash():
     scheduler.remove(page.editing.id)
 
 
+def t_lock_password_logic():
+    """未设密码 → 空串（lock/unlock 动作据此跳过）；设了 → 能取到。"""
+    from scheduler.actions import _lock_password, ActionContext
+    actx = ActionContext(state, runner, projects, logger, config)
+    state.switch_project("party_animals")
+    assert _lock_password(actx) == "", "未设置密码时应返回空"
+    proj = projects.get("party_animals")
+    proj.data["env"]["lock_password"] = "test123"
+    try:
+        assert _lock_password(actx) == "test123", "设置后应能取到密码"
+    finally:
+        proj.data["env"]["lock_password"] = ""
+        proj.save()
+
+
 print("== 回归测试 ==")
 check("PicCache 加载 34 张真实素材（修复 imdecode bytes 崩溃）", t_piccache)
 check("定时任务页：新建任务", t_new_task)
@@ -158,6 +173,7 @@ check("定时任务页：参数编辑与收集", t_edit_params)
 check("定时任务页：保存任务", t_save_task)
 check("定时任务页：选中已有任务加载", t_select_existing)
 check("定时任务页：立即运行（修复 item 失效崩溃）", t_run_now_crash)
+check("锁定/解锁密码读取（未设密码跳过锁屏）", t_lock_password_logic)
 scheduler.shutdown()
 print("== 结果:", "全部通过 ✔" if not fails else f"失败 {len(fails)} 项", "==")
 sys.exit(0 if not fails else 1)

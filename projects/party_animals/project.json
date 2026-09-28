@@ -6,12 +6,17 @@
   "anti_afk_interval": 5.0,
   "match_threshold": 0.006,
   "line_timeout_warn": 60,
-  "screenshot_prefixes": ["continue"],
+  "screenshot_prefixes": [
+    "continue"
+  ],
   "env": {
     "steam_path": "G:\\steam\\steam.exe",
     "game_id": "1260320",
     "window_title": "猛兽派对",
-    "regions": ["cn-northwest-1", "ap-northeast-1"],
+    "regions": [
+      "cn-northwest-1",
+      "ap-northeast-1"
+    ],
     "ahk_path": "S:\\AutoHotkey\\v1.1.37.02\\AutoHotkeyU32.exe",
     "lock_password": ""
   }

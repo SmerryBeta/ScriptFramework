@@ -55,7 +55,8 @@ main 脚本每轮循环重读，编辑保存后下一轮自动生效。
 `@register` 装饰器注册新动作，UI 参数表单自动生成，零界面代码。
 
 内置：`shell`（bat/命令，隐藏窗口/超时/失败策略/输出进日志）、`start_script`、`stop_script`、
-`focus_window`、`lock_desktop`、`unlock_desktop`（配 AHK 假锁屏）、`wait_until`、`wait_sec`。
+`focus_window`、`lock_desktop`/`unlock_desktop`（配 AHK 假锁屏；**未设置密码时自动跳过**，
+密码在 设置页→当前项目→锁屏密码）、`wait_until`、`wait_sec`。
 
 旧 `Timer.py`/`TimerNoon.py` 的过夜流程 = 内置模板任务（解锁 → restart_game.bat → 置顶 →
 启动脚本 → 2:30 锁屏），在定时任务页"模板"按钮一键导入。
