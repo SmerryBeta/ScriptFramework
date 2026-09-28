@@ -1,0 +1,6 @@
+$k_p-esc
+$sleep-0.1
+$k_r-esc
+$sleep-0.3
+esc-target_image/continue_game.png
+$sleep-0.1

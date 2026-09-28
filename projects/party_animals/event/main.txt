@@ -1,0 +1,35 @@
+# 以下文件将按从上倒下的顺序执行
+# R- 开头的是右键，L- 的是左键
+# R-target_image/wifi.png
+# R-target_image/继续.png
+######### 自定义房间 #########
+{start_pa}-target_image/start_pa.png
+$sleep-0.1
+{start}-target_image/optional_room.png
+$sleep-0.1
+Left-target_image/start.png
+$sleep-0.1
+Left-target_image/continue.png
+$sleep-0.1
+Left-target_image/gift_accept.png
+$sleep-0.1
+Space-target_image/prize_open_all.png
+$sleep-0.1
+{prepare}-target_image/space.png
+$sleep-0.1
+{quit_desktop}-target_image/stop.png
+$sleep-0.1
+esc-target_image/close_notice.png
+$sleep-0.1
+esc-target_image/update_log.png
+# $sleep-0.1
+# {on_go_back}-target_image/go_back.png
+$sleep-0.1
+{on_caution}-target_image/caution.png
+$sleep-0.1
+Esc-target_image/diy_room_home.png
+$sleep-0.1
+# $sleep-0.1
+# {change_position}-target_image/begin_soon.png
+# $sleep-0.1
+# {round}-target_image/round.png

@@ -1,0 +1,18 @@
+# 分享
+left-target_image/bx_share.png-2
+left-target_image/bx_wechat.png-2
+left-target_image/bx_share1.png-60
+$sleep-1
+left-target_image/bx_share2.png-2
+$sleep-1
+left-target_image/bx_goback.png-2
+
+# 看三十秒
+left-target_image/bx_watch30.png
+$sleep-35
+# 返回
+$l_p-695,79
+$sleep-0.05
+$l_r-695,79
+
+$sleep-3

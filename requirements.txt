@@ -1,0 +1,17 @@
+# SCRIPT_FRAMEWORK 依赖
+# Python 3.10+ / Windows
+
+# UI
+PySide6
+
+# 自动化引擎（沿用旧项目已验证的组合）
+opencv-python
+numpy
+pyautogui
+pynput
+keyboard
+pywin32
+
+# 箱子识别（可选；安装失败时箱子页自动降级为纯模板匹配）
+# paddlepaddle
+# paddleocr

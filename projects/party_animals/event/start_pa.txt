@@ -1,0 +1,7 @@
+Left-target_image/start_pa.png
+$sleep-0.1
+Left-target_image/select_server.png
+$sleep-0.1
+Left-target_image/close_notice.png-90
+$sleep-0.1
+{start}-target_image/optional_room.png

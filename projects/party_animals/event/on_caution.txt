@@ -1,0 +1,7 @@
+$sleep-0.5
+$k_p-esc
+$sleep-0.1
+$k_r-esc
+$sleep-0.5
+esc-target_image/go_back.png-10
+$sleep-0.3

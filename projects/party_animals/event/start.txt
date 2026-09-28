@@ -1,0 +1,79 @@
+# 自动开房间脚本，经recorder录制后的鼠标操作
+$print 操作1
+Left-target_image/optional_room.png
+
+# $print 自定义房间
+# $sleep-0.3
+# $l_p-336,376
+# $sleep-0.07
+# $l_r-336,376
+$sleep-1.67
+
+$print 创建
+$l_p-1441,157
+$sleep-0.08
+$l_r-1441,157
+
+$print 生存赛
+$sleep-0.80
+$l_p-698,565
+$sleep-0.07
+$l_r-698,565
+
+$print 经典模式
+$sleep-1.01
+$l_p-731,511
+$sleep-0.08
+$l_r-731,511
+
+$print 全选
+$sleep-1.01
+$l_p-1139,240
+$sleep-0.08
+$l_r-1139,240
+
+$print 黑洞实验室
+$sleep-1.13
+$l_p-1169,561
+$sleep-0.06
+$l_r-1169,561
+
+$print 传送带
+$sleep-0.62
+$l_p-732,572
+$sleep-0.08
+$l_r-732,572
+
+$print 往下滚
+$sleep-0.29
+$scroll-&1
+$sleep-0.02
+$scroll-&1
+$sleep-0.02
+$scroll-&1
+$sleep-0.03
+$scroll-&1
+$sleep-0.26
+$scroll-&1
+$sleep-0.03
+$scroll-&1
+$sleep-0.02
+$scroll-&1
+$sleep-0.04
+$scroll-&1
+$sleep-0.61
+
+$print 黑洞实验室
+$l_p-952,452
+$sleep-0.08
+$l_r-952,452
+
+$print 创建
+$sleep-0.75
+$l_p-1239,839
+$sleep-0.08
+$l_r-1239,839
+
+$sleep-7
+{room_set}-target_image/in_room.png-25
+$sleep-1

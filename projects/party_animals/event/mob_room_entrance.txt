@@ -1,0 +1,7 @@
+######## 进入mob的房间 #######
+$sleep-0.2
+Left-target_image/friend.png
+$sleep-0.2
+Left-target_image/mob.png
+$sleep-0.2
+Left-target_image/join_game.png

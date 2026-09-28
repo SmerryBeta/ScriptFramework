@@ -1,0 +1,18 @@
+# Right- 开头的是右键，L- 的是左键
+# Left-target_image/wifi.png
+Esc-target_image/stop.png-10
+$sleep-0.3
+Left-target_image/leave_game.png-20
+$sleep-0.3
+Left-target_image/yes.png-20
+$sleep-0.3
+Left-target_image/prize_open_all.png-20
+$sleep-0.3
+Left-target_image/continue.png-5
+$sleep-0.3
+F12-target_image/home.png-3
+$sleep-0.3
+# Right-target_image/wifi.png
+# Left-target_image/setting.png
+# Left-target_image/setting.png
+# Right-target_image/继续.png

@@ -1,0 +1,6 @@
+{bx_run}-target_image/bx_recmd.png
+$sleep-0.3
+{bx_run}-target_image/bx_recmd1.png
+$sleep-0.3
+{bx_run}-target_image/bx_recmd2.png
+$sleep-0.3
