@@ -133,6 +133,24 @@ class MainWindow(QMainWindow):
         self.tray.show()
 
         self._apply_project_to_pages()
+        self._apply_dark_titlebar()
+
+    def _apply_dark_titlebar(self):
+        """让 Windows 原生标题栏跟随深色主题（DWM 沉浸式深色，同 VS Code/ZCode）。
+
+        Win11 用属性 20（DWMWA_USE_IMMERSIVE_DARK_MODE），旧 Win10 1809 用 19。
+        失败则保持原生外观，不影响功能。
+        """
+        try:
+            import ctypes
+            hwnd = int(self.winId())
+            value = ctypes.c_int(1)
+            for attr in (20, 19):
+                if ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                        hwnd, attr, ctypes.byref(value), ctypes.sizeof(value)) == 0:
+                    break
+        except Exception:
+            pass
 
     # ---------- 导航 ----------
     def _nav(self, key: str):
