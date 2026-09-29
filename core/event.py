@@ -15,11 +15,10 @@
 """
 import os
 import re
-import threading
 import time
 from dataclasses import dataclass, field
 
-from .input_ctl import InputCtl
+from .input_ctl import InputCtl, beep_async
 from .state import AppState
 
 MAX_DEPTH = 6          # 子事件递归深度上限
@@ -156,7 +155,7 @@ class Event:
                         InputCtl.press(btn)
                     state.add_click()
                     if ctx.project.data.get("beep", True):
-                        _beep_async(800, 500)
+                        beep_async(800, 500)
                     label = {"left": "左键", "right": "右键", "space": "空格"}.get(btn, f"按下{btn}")
                     ctx.logger.success(f"{label}：{os.path.splitext(pic_name)[0]}")
             except Exception as e:  # 单行失败不拖垮整晚
@@ -206,19 +205,3 @@ def _coords(line: str) -> tuple[int, int]:
     _, crd = line.split("-", 1)
     x, y = crd.split(",")
     return int(x), int(y)
-
-
-_beep_lock = threading.Lock()
-
-
-def _beep_async(freq: int, duration: int):
-    """winsound 响铃（线程内执行，不阻塞引擎）。"""
-    def _run():
-        try:
-            import winsound
-            winsound.Beep(freq, duration)
-        except Exception:
-            pass
-
-    t = threading.Thread(target=_run, daemon=True)
-    t.start()

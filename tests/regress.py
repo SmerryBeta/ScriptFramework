@@ -139,12 +139,18 @@ def t_run_now_crash():
             page.task_list.setCurrentRow(i)
             break
     recorded = []
+    import ui.page_scheduler as ps_mod
     original = scheduler.run_now
-    scheduler.run_now = lambda tid: recorded.append(tid)   # 拦截，避免真执行
+    original_q = ps_mod.QMessageBox.question
+    # 拦截真执行 + 自动确认试跑弹窗
+    scheduler.run_now = lambda tid: recorded.append(tid)
+    ps_mod.QMessageBox.question = staticmethod(
+        lambda *a, **k: ps_mod.QMessageBox.Yes)
     try:
         page._run_now()   # 之前在此抛 RuntimeError: QListWidgetItem already deleted
     finally:
         scheduler.run_now = original
+        ps_mod.QMessageBox.question = original_q
     assert recorded == [page.editing.id], "应以正确的任务 id 调用 run_now"
     scheduler.remove(page.editing.id)
 

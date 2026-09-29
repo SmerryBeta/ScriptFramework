@@ -7,7 +7,7 @@ import threading
 import time
 
 from .event import Event, EngineContext
-from .input_ctl import InputCtl, make_oscillation
+from .input_ctl import InputCtl, beep_async, make_oscillation
 from .matcher import Matcher
 from .pic_cache import PicCache
 from .state import AppState
@@ -113,6 +113,9 @@ class Runner:
             except Exception:
                 pass  # FailSafeException（鼠标甩到角落）等，忽略本轮
             InputCtl.raw_left_click(make_oscillation(0.1))
+            # 与旧版一致：防挂机点击后响铃提示（受项目 beep 开关控制）
+            if self.ctx.project.data.get("beep", True):
+                beep_async(555, 666)
             self.logger.info("防挂机：已点击一次")
 
 

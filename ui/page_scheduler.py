@@ -5,9 +5,9 @@ from PySide6.QtCore import QDate, QSize, QTime, Qt, QTimer
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog,
                                QDialogButtonBox, QDoubleSpinBox, QFormLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit,
-                               QListWidget, QListWidgetItem, QMenu, QPushButton,
-                               QSpinBox, QSplitter, QTimeEdit, QVBoxLayout,
-                               QWidget)
+                               QListWidget, QListWidgetItem, QMenu, QMessageBox,
+                               QPushButton, QSpinBox, QSplitter, QTimeEdit,
+                               QVBoxLayout, QWidget)
 
 from scheduler.actions import REGISTRY, ParamSpec
 from scheduler.scheduler import TEMPLATES, TRIGGER_LABELS, DAILY, ONCE, INTERVAL, Task
@@ -50,7 +50,8 @@ class SchedulerPage(QWidget):
         btn_new.clicked.connect(self._new_task)
         btn_tpl = QPushButton("模板")
         btn_tpl.clicked.connect(self._show_templates)
-        btn_run = QPushButton("立即运行")
+        btn_run = QPushButton("立即试跑")
+        btn_run.setToolTip("不等定时时间，立刻执行一次该任务（测试动作用）")
         btn_run.setObjectName("primary")
         btn_run.clicked.connect(self._run_now)
         btn_cancel = QPushButton("取消")
@@ -139,10 +140,11 @@ class SchedulerPage(QWidget):
         av.addWidget(wrap, 1)
 
         srow = QHBoxLayout()
-        btn_save = QPushButton("保存任务")
+        btn_save = QPushButton("保存")
         btn_save.setObjectName("primary")
         btn_save.clicked.connect(self._save_task)
-        btn_run2 = QPushButton("保存并立即运行")
+        btn_run2 = QPushButton("保存并立即试跑")
+        btn_run2.setToolTip("保存后不等定时时间、立刻执行一次（测试动作序列用）")
         btn_run2.clicked.connect(self._save_and_run)
         srow.addStretch()
         srow.addWidget(btn_save)
@@ -469,6 +471,12 @@ class SchedulerPage(QWidget):
         self.editing = t
         self.edit_name.setText(t.name)
         self.chk_enabled.setChecked(True)
+        # 重置触发控件，避免残留上一个任务的时间/类型
+        self.combo_trigger.setCurrentIndex(0)
+        self.time_edit.setTime(QTime(12, 0))
+        self.date_edit.setDate(QDate.currentDate())
+        self.spin_interval.setValue(3600)
+        self._trigger_changed()
         self._reload_actions()
         self._clear_param_form()
         self.task_list.clearSelection()
@@ -486,11 +494,21 @@ class SchedulerPage(QWidget):
         self.ctx.logger.info(f"已导入模板任务：{task.name}")
         self.refresh_list()
 
+    def _confirm_test_run(self, name: str) -> bool:
+        """手动试跑前确认——避免误点导致任务提前执行。"""
+        return QMessageBox.question(
+            self, "立即试跑",
+            f"不等定时时间，立刻执行一次「{name}」？\n（仅用于测试动作序列；定时触发不受影响）",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
+
     def _run_now(self):
         item = self.task_list.currentItem()
         if item is None:
             return
         task_id = item.data(Qt.UserRole)   # 先取 id：_save_task 会重建列表使 item 失效
+        task = self.ctx.scheduler.get(task_id)
+        if task is not None and not self._confirm_test_run(task.name):
+            return
         if self.editing is not None and self.editing.id == task_id:
             self._save_task()
         self.ctx.scheduler.run_now(task_id)

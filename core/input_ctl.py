@@ -7,6 +7,7 @@
 """
 import ctypes
 import random
+import threading
 
 import pyautogui
 
@@ -18,6 +19,18 @@ OSCILLATION_INDEX = 0.2
 
 def make_oscillation(number: float) -> float:
     return random.random() * OSCILLATION_INDEX * number + number
+
+
+def beep_async(freq: int, duration: int):
+    """winsound 响铃（线程内执行，不阻塞引擎）。"""
+    def _run():
+        try:
+            import winsound
+            winsound.Beep(freq, duration)
+        except Exception:
+            pass
+
+    threading.Thread(target=_run, daemon=True).start()
 
 
 class InputCtl:
