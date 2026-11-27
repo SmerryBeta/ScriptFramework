@@ -3,11 +3,11 @@ import os
 
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QColor, QPainter, QPixmap
-from PySide6.QtWidgets import (QComboBox, QFileDialog, QGroupBox, QHBoxLayout,
-                               QLabel, QLineEdit, QMessageBox, QProgressBar,
-                               QPushButton, QScrollArea, QSpinBox, QSplitter,
-                               QTableWidget, QTableWidgetItem, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog,
+                               QGroupBox, QHBoxLayout, QLabel, QLineEdit,
+                               QMessageBox, QProgressBar, QPushButton,
+                               QScrollArea, QSpinBox, QSplitter, QTableWidget,
+                               QTableWidgetItem, QVBoxLayout, QWidget)
 
 from boxtool import recognizer, stats
 from boxtool.recognizer import ResultStore
@@ -131,15 +131,25 @@ class BoxPage(QWidget):
     def _build_ui(self):
         root = QVBoxLayout(self)
         root.setContentsMargins(8, 8, 8, 8)
+        root.setSpacing(8)
 
         top = QGroupBox("识别")
         tv = QVBoxLayout(top)
-        row = QHBoxLayout()
+        tv.setSpacing(6)
+
+        row1 = QHBoxLayout()
         self.edit_dir = QLineEdit(str(self.ctx.config.get("box_log_dir", "../log")))
+        self.edit_dir.setPlaceholderText("日志根目录（含 *_PicLogger）")
         btn_browse = QPushButton("浏览…")
         btn_browse.clicked.connect(self._browse_dir)
+        row1.addWidget(QLabel("目录"))
+        row1.addWidget(self.edit_dir, 1)
+        row1.addWidget(btn_browse)
+        tv.addLayout(row1)
+
+        row2 = QHBoxLayout()
         self.combo_date = QComboBox()
-        self.combo_date.setMinimumWidth(180)
+        self.combo_date.setMinimumWidth(200)
         btn_refresh = QPushButton("刷新日期")
         btn_refresh.clicked.connect(self._refresh_dates)
         self.combo_mode = QComboBox()
@@ -156,11 +166,15 @@ class BoxPage(QWidget):
         self.btn_cancel.setEnabled(False)
         btn_csv = QPushButton("导出 CSV")
         btn_csv.clicked.connect(self._export_csv)
-        for w in (self.edit_dir, btn_browse, self.combo_date, btn_refresh,
-                  self.combo_mode, self.btn_run, self.btn_cancel, btn_csv):
-            row.addWidget(w)
-        row.setStretch(0, 1)
-        tv.addLayout(row)
+        row2.addWidget(QLabel("日期"))
+        row2.addWidget(self.combo_date, 1)
+        row2.addWidget(btn_refresh)
+        row2.addWidget(self.combo_mode)
+        row2.addWidget(self.btn_run)
+        row2.addWidget(self.btn_cancel)
+        row2.addWidget(btn_csv)
+        tv.addLayout(row2)
+
         self.progress = QProgressBar()
         self.progress.setVisible(False)
         self.lbl_progress = QLabel("")
@@ -172,21 +186,37 @@ class BoxPage(QWidget):
         split = QSplitter(Qt.Vertical)
         root.addWidget(split, 1)
 
-        # 表格 + 图表
-        mid = QWidget()
-        mv = QVBoxLayout(mid)
-        mv.setContentsMargins(0, 0, 0, 0)
+        # 上：汇总表（按内容高度，避免大片空白）
+        table_box = QGroupBox("每日汇总")
+        table_lay = QVBoxLayout(table_box)
+        table_lay.setContentsMargins(6, 8, 6, 6)
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(["日期", "饼干", "猛兽钱钱", "扭蛋币",
                                               "有效识别", "未识别"])
+        self.table.setAlternatingRowColors(True)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.verticalHeader().setVisible(False)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.setShowGrid(True)
         self.table.itemSelectionChanged.connect(self._on_date_selected)
-        self.table.setColumnWidth(0, 110)
-        mv.addWidget(self.table)
-        self.chart = BarChart()
-        mv.addWidget(self.chart)
-        split.addWidget(mid)
+        self.table.setColumnWidth(0, 120)
+        for col in range(1, 6):
+            self.table.setColumnWidth(col, 90)
+        table_lay.addWidget(self.table)
+        split.addWidget(table_box)
 
-        # 失败复核
+        # 中：趋势图
+        chart_box = QGroupBox("奖励趋势")
+        chart_lay = QVBoxLayout(chart_box)
+        chart_lay.setContentsMargins(6, 8, 6, 6)
+        self.chart = BarChart()
+        self.chart.setMinimumHeight(180)
+        chart_lay.addWidget(self.chart)
+        split.addWidget(chart_box)
+
+        # 下：失败复核
         review_box = QGroupBox("未识别截图人工复核（选中上表日期后显示）")
         rv = QVBoxLayout(review_box)
         self.scroll = QScrollArea()
@@ -199,8 +229,10 @@ class BoxPage(QWidget):
         self.review_box = review_box
         review_box.setVisible(False)
         split.addWidget(review_box)
-        split.setStretchFactor(0, 3)
+        split.setStretchFactor(0, 2)
         split.setStretchFactor(1, 2)
+        split.setStretchFactor(2, 2)
+        split.setSizes([220, 220, 180])
 
     # ---------- 目录/日期 ----------
     def _browse_dir(self):
@@ -273,16 +305,30 @@ class BoxPage(QWidget):
     def _refresh_table(self):
         rows = stats.aggregate(self.store.all())
         self.table.setRowCount(len(rows))
+        fg = QColor("#dfe1e5")
         for i, r in enumerate(rows):
             vals = [r["date"], str(r["饼干"]), str(r["猛兽钱钱"]), str(r["扭蛋币"]),
                     str(r["valid"]), str(r["invalid"])]
             for j, v in enumerate(vals):
                 item = QTableWidgetItem(v)
+                item.setForeground(fg)
+                item.setTextAlignment(Qt.AlignCenter if j else Qt.AlignVCenter | Qt.AlignLeft)
                 if j == 0:
                     item.setData(Qt.UserRole, r["date"])
                 if j == 5 and int(v) > 0:
-                    item.setForeground(QColor("#d29922"))
+                    item.setForeground(QColor("#e3b341"))
                 self.table.setItem(i, j, item)
+            self.table.setRowHeight(i, 28)
+        # 行少时压缩表体，避免大块空白；行多再放开滚动
+        header_h = max(28, self.table.horizontalHeader().height())
+        body_h = max(28, len(rows) * 28) if rows else 28
+        fit = header_h + body_h + 6
+        if len(rows) <= 8:
+            self.table.setMinimumHeight(fit)
+            self.table.setMaximumHeight(fit)
+        else:
+            self.table.setMinimumHeight(header_h + 8 * 28 + 6)
+            self.table.setMaximumHeight(16777215)
         self.chart.set_data(rows)
 
     # ---------- 人工复核 ----------
@@ -293,11 +339,14 @@ class BoxPage(QWidget):
             w = item.widget()
             if w:
                 w.deleteLater()
-        items = self.table.selectedItems()
-        self.review_box.setVisible(bool(items))
-        if not items:
+        row_idx = self.table.currentRow()
+        self.review_box.setVisible(row_idx >= 0)
+        if row_idx < 0:
             return
-        date = items[0].data(Qt.UserRole)
+        date_item = self.table.item(row_idx, 0)
+        date = date_item.data(Qt.UserRole) if date_item else None
+        if not date:
+            return
         invalid = [(path, e) for path, e in self.store.all().items()
                    if stats.date_of(path) == date and not e.get("prize")]
         if not invalid:

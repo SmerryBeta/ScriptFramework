@@ -183,7 +183,8 @@ class SchedulerPage(QWidget):
         head = f"▶ {task.name}" if running else task.name
         nxt = task.next_run()
         if running:
-            tail = "执行中…"
+            phase = (getattr(task, "_phase", "") or "").strip()
+            tail = f"{phase}…" if phase else "执行中…"
         elif not task.enabled:
             tail = "已停用"
         elif nxt is None:
@@ -491,14 +492,16 @@ class SchedulerPage(QWidget):
     def _import_template(self, tpl):
         task = tpl["make"]()
         self.ctx.scheduler.add(task)
-        self.ctx.logger.info(f"已导入模板任务：{task.name}")
+        self.ctx.logger.info(f"已导入模板w任务：{task.name}")
         self.refresh_list()
 
     def _confirm_test_run(self, name: str) -> bool:
         """手动试跑前确认——避免误点导致任务提前执行。"""
         return QMessageBox.question(
             self, "立即试跑",
-            f"不等定时时间，立刻执行一次「{name}」？\n（仅用于测试动作序列；定时触发不受影响）",
+            f"立刻试跑「{name}」？\n"
+            f"会执行：解锁 → 重启游戏 → 点 retry → 启动脚本。\n"
+            f"（试跑会跳过「等到 02:30 / 停止脚本 / 锁屏」，避免卡死）",
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
 
     def _run_now(self):
@@ -509,9 +512,15 @@ class SchedulerPage(QWidget):
         task = self.ctx.scheduler.get(task_id)
         if task is not None and not self._confirm_test_run(task.name):
             return
+        # 试跑不要把编辑器里可能过期的 shell/bat 写回磁盘；以调度器内存为准
+        # （启动时已自动迁移旧 bat → restart_game）
         if self.editing is not None and self.editing.id == task_id:
+            # 仅同步名称/触发器，动作以 scheduler 里已迁移的为准
+            t = self.ctx.scheduler.get(task_id)
+            if t is not None:
+                self.editing.actions = list(t.actions)
             self._save_task()
-        self.ctx.scheduler.run_now(task_id)
+        self.ctx.scheduler.run_now(task_id, test_mode=True)
 
     def _cancel(self):
         item = self.task_list.currentItem()

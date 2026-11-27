@@ -11,6 +11,7 @@ python app.py
 ```
 
 热键（全局，任何窗口焦点下可用）：**F8 启动/暂停** · **F12 停止**（不退出应用）
+文件启动信号：监听仓库根 `obj/.start_signal`（与旧 Timer / new_main 共用）；出现则自动启动当前项目（已在跑则忽略）。
 关闭窗口 = 最小化到托盘，脚本与定时任务继续跑；托盘右键 → 退出 才真正退出。
 
 ## 功能地图
@@ -54,12 +55,12 @@ main 脚本每轮循环重读，编辑保存后下一轮自动生效。
 
 `@register` 装饰器注册新动作，UI 参数表单自动生成，零界面代码。
 
-内置：`shell`（bat/命令，隐藏窗口/超时/失败策略/输出进日志）、`start_script`、`stop_script`、
-`focus_window`、`lock_desktop`/`unlock_desktop`（配 AHK 假锁屏；**未设置密码时自动跳过**，
-密码在 设置页→当前项目→锁屏密码）、`wait_until`、`wait_sec`。
+内置：`shell`（bat/命令）、`restart_game` / `launch_game`（Python 启停 Steam 游戏，**推荐**，避免 bat+`start` 挂死）、
+`start_script`、`stop_script`、`focus_window`、`lock_desktop`/`unlock_desktop`（配 AHK 假锁屏；
+**未设置密码时自动跳过**）、`wait_until`、`wait_sec`、`click_until`（超时内循环点图，如 retry）。
 
-旧 `Timer.py`/`TimerNoon.py` 的过夜流程 = 内置模板任务（解锁 → restart_game.bat → 置顶 →
-启动脚本 → 2:30 锁屏），在定时任务页"模板"按钮一键导入。
+旧 `Timer.py`/`TimerNoon.py` 的过夜流程 = 内置模板（解锁 → **restart_game** → 等待 →
+置顶 → click_until retry → 启动脚本 → 2:30 锁屏）。另有「仅启动脚本」模板方便测 F8。
 
 ## 从旧版迁移说明
 

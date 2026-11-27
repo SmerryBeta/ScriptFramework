@@ -5,10 +5,17 @@
 """
 import os
 import sys
+import threading
+import time
 
 # 相对路径基准 = SCRIPT_FRAMEWORK
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
+_FRAMEWORK_DIR = os.path.dirname(os.path.abspath(__file__))
+_REPO_ROOT = os.path.dirname(_FRAMEWORK_DIR)
+os.chdir(_FRAMEWORK_DIR)
 sys.path.insert(0, os.getcwd())
+# 共用仓库根下 obj/signal_ipc.py（与旧 Timer / new_main 同一信号文件）
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
 
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -51,6 +58,44 @@ def install_hotkeys(ctx):
     keyboard.hook(on_key, suppress=False)
 
 
+def _load_signal_ipc():
+    """直接加载仓库根 obj/signal_ipc.py，避免 import obj 触发旧包初始化。"""
+    import importlib.util
+    path = os.path.join(_REPO_ROOT, "obj", "signal_ipc.py")
+    spec = importlib.util.spec_from_file_location("ap_signal_ipc", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def install_start_signal_watcher(ctx):
+    """轮询 obj/.start_signal；仅在未运行时启动当前项目（不 toggle）。"""
+    ipc = _load_signal_ipc()
+    stop = threading.Event()
+
+    def loop():
+        ctx.logger.info(f"文件启动信号监听已开启：{ipc.SIGNAL_PATH}")
+        while not stop.is_set():
+            try:
+                if ipc.consume_start_signal():
+                    if state.running:
+                        ctx.logger.info("收到启动信号，但脚本已在运行，忽略")
+                    else:
+                        project = ctx.current_project()
+                        if project is None:
+                            ctx.logger.warn("收到启动信号，但无当前项目")
+                        else:
+                            ctx.logger.info("收到启动信号，正在启动脚本…")
+                            ctx.runner.start(project)
+            except Exception as e:
+                ctx.logger.error(f"启动信号监听出错：{e}")
+            time.sleep(0.3)
+
+    t = threading.Thread(target=loop, name="start-signal", daemon=True)
+    t.start()
+    return stop
+
+
 def main():
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
@@ -88,7 +133,14 @@ def main():
     except Exception as e:  # keyboard 权限等
         logger.warn(f"全局热键不可用：{e}")
 
-    app.aboutToQuit.connect(lambda: (scheduler.shutdown(), runner.stop(source="exit")))
+    signal_stop = install_start_signal_watcher(ctx)
+
+    def _on_quit():
+        signal_stop.set()
+        scheduler.shutdown()
+        runner.stop(source="exit")
+
+    app.aboutToQuit.connect(_on_quit)
     code = app.exec()
     sys.exit(code)
 
