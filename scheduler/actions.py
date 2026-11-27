@@ -200,7 +200,8 @@ def _resolve_region(ctx: ActionContext, region: str) -> str:
 
 
 def _launch_steam_game(ctx: ActionContext, region: str):
-    steam = _project_env(ctx, "steam_path", r"G:\steam\steam.exe")
+    steam = _project_env(
+        ctx, "steam_path", r"C:\Program Files (x86)\Steam\steam.exe")
     game_id = _project_env(ctx, "game_id", "1260320")
     if not os.path.isfile(steam):
         raise FileNotFoundError(f"Steam 不存在：{steam}（设置页→项目 env.steam_path）")

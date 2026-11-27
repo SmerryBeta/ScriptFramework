@@ -10,14 +10,14 @@
     "continue"
   ],
   "env": {
-    "steam_path": "G:\\steam\\steam.exe",
+    "steam_path": "C:\\Program Files (x86)\\Steam\\steam.exe",
     "game_id": "1260320",
     "window_title": "猛兽派对",
     "regions": [
       "cn-northwest-1",
       "ap-northeast-1"
     ],
-    "ahk_path": "S:\\AutoHotkey\\v1.1.37.02\\AutoHotkeyU32.exe",
+    "ahk_path": "",
     "lock_password": ""
   }
 }
